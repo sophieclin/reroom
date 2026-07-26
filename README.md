@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Roomcart — design your room in 3D, buy the whole thing
 
-## Getting Started
+A shoppable 3D room planner. Upload a photo of your empty room, furnish it in a
+rotatable 3D space with **real, in-stock products**, and check out the entire
+look — every item is buyable with an affiliate link. Not another AI render: a
+shoppable room.
 
-First, run the development server:
+Built for the c0mpiled-13 / YC Startup School hackathon (RFS: SaaS Challengers /
+AI-Native Service Companies).
+
+## What it does
+
+- **3D room planner** — confirm room dimensions, orbit/zoom, place & drag
+  furniture like a real planner (React Three Fiber).
+- **Real products (Channel3)** — search the live product catalog; every placed
+  item carries a real price, retailer, and affiliate buy link.
+- **✨ AI Auto-Design (Nebius)** — one click: a vision LLM (Qwen2.5-VL-72B) reads
+  your empty-room photo + dimensions and furnishes the whole room with real,
+  **true-to-scale** products sourced from Channel3.
+- **Shoppable snapshot** — export a PNG of your room plus a one-click shopping
+  list with total price and estimated affiliate commission.
+- **Accounts (Hexclave)** — user auth wired via Hexclave, with a zero-config
+  guest mode so the app runs out of the box.
+
+## Providers
+
+| Provider | Role |
+|----------|------|
+| **Channel3** | Real product catalog — search, prices, images, affiliate buy links |
+| **Nebius** (Qwen2.5-VL-72B) | AI Auto-Designer: room photo → furniture plan |
+| **Hexclave** | User authentication / accounts |
+| **fal.ai TRELLIS-2** *(optional)* | Image → real 3D furniture meshes |
+
+## Stack
+
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 ·
+React Three Fiber + drei · Zustand.
+
+## Run locally
 
 ```bash
+npm install
+# create .env.local and fill in keys (see below)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 → **Start designing** → set up the room →
+**✨ Auto-Design**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment variables (`.env.local`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+CHANNEL3_API_KEY=            # required — product catalog
+NEBIUS_API_KEY=             # required for AI Auto-Design
+# HEXCLAVE_PROJECT_ID=      # optional — enables real accounts (else guest mode)
+# NEXT_PUBLIC_HEXCLAVE_ENABLED=1
+# FAL_KEY=                  # optional — enables TRELLIS-2 "Make 3D" meshes
+```
 
-## Learn More
+## Architecture
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `app/planner` — the planner UI (search panel, 3D canvas, inspector).
+- `components/PlannerCanvas.tsx` — the 3D scene (room shell, product standees,
+  drag, orbit, snapshot).
+- `app/api/products/search` — server proxy to Channel3 (keeps the key server-side,
+  normalizes the response).
+- `app/api/autodesign` — Nebius vision LLM → structured furniture plan.
+- `app/api/img` — same-origin image proxy so three.js can texture Channel3 images.
+- `lib/store.ts` — Zustand room/item state · `lib/scale.ts` — true-to-scale sizing.

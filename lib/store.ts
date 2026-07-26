@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { Product } from "./types";
+import { defaultScaleFor } from "./scale";
 
 export interface PlacedItem {
   uid: string;
@@ -31,6 +32,12 @@ interface RoomState {
   configure: (r: Partial<RoomConfig>) => void;
   setRoom: (r: Partial<RoomConfig>) => void;
   addItem: (p: Product) => void;
+  addItemAt: (
+    p: Product,
+    position: [number, number, number],
+    scale?: number
+  ) => void;
+  clearItems: () => void;
   removeItem: (uid: string) => void;
   moveItem: (uid: string, pos: [number, number, number]) => void;
   updateItem: (uid: string, patch: Partial<Omit<PlacedItem, "uid">>) => void;
@@ -90,12 +97,31 @@ export const useRoom = create<RoomState>((set, get) => ({
           product,
           position: [x, 0, z],
           rotationY: 0,
-          scale: 1.1,
+          scale: defaultScaleFor(product, room.height),
         },
       ],
       selectedUid: id,
     });
   },
+
+  addItemAt: (product, position, scale) => {
+    const id = uid();
+    set((s) => ({
+      items: [
+        ...s.items,
+        {
+          uid: id,
+          product,
+          position,
+          rotationY: 0,
+          scale: scale ?? defaultScaleFor(product, s.room.height),
+        },
+      ],
+      selectedUid: id,
+    }));
+  },
+
+  clearItems: () => set({ items: [], selectedUid: null }),
 
   removeItem: (id) =>
     set((s) => ({
