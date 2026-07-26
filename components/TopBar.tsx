@@ -3,6 +3,7 @@
 import { useRoom } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { money } from "@/lib/format";
+import AutoDesignButton from "./AutoDesignButton";
 
 export default function TopBar({ onSnapshot }: { onSnapshot: () => void }) {
   const items = useRoom((s) => s.items);
@@ -36,6 +37,7 @@ export default function TopBar({ onSnapshot }: { onSnapshot: () => void }) {
             {money(total)}
           </span>
         </div>
+        <AutoDesignButton />
         <button
           onClick={onSnapshot}
           className="rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 py-1.5 text-sm hover:border-[var(--accent)]"
