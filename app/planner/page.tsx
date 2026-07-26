@@ -1,11 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import TopBar from "@/components/TopBar";
 import SearchPanel from "@/components/SearchPanel";
 import InspectorPanel from "@/components/InspectorPanel";
 import SetupModal from "@/components/SetupModal";
+import OneClickDesign from "@/components/OneClickDesign";
+import AutoTrellis from "@/components/AutoTrellis";
+import AutoWalls from "@/components/AutoWalls";
 import { useRoom } from "@/lib/store";
 import { money } from "@/lib/format";
 
@@ -28,9 +31,9 @@ function SnapshotModal({
   const items = useRoom((s) => s.items);
   const total = items.reduce((sum, i) => sum + (i.product.price ?? 0), 0);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="panel fade-up flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl md:flex-row">
-        <div className="flex-1 bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="panel card-shadow fade-up flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl md:flex-row">
+        <div className="flex-1 bg-[var(--panel-2)] p-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={src} alt="Your room" className="h-full w-full rounded-lg object-contain" />
         </div>
@@ -67,7 +70,7 @@ function SnapshotModal({
           <div className="flex gap-2 border-t border-[var(--border)] p-4">
             <a
               href={src}
-              download="roomcart-room.png"
+              download="plop-room.png"
               className="btn-accent flex-1 rounded-lg px-3 py-2 text-center text-sm font-semibold"
             >
               Download PNG
@@ -87,8 +90,19 @@ function SnapshotModal({
 
 export default function PlannerPage() {
   const configured = useRoom((s) => s.configured);
+  const loadDemo = useRoom((s) => s.loadDemo);
   const captureRef = useRef<(() => string | null) | null>(null);
   const [snap, setSnap] = useState<string | null>(null);
+
+  // Demo mode: /planner?demo=1 preloads the curated room with GLBs attached.
+  const demoLoaded = useRef(false);
+  useEffect(() => {
+    if (demoLoaded.current) return;
+    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+      demoLoaded.current = true;
+      loadDemo();
+    }
+  }, [loadDemo]);
 
   function onSnapshot() {
     const fn = captureRef.current;
@@ -100,6 +114,8 @@ export default function PlannerPage() {
 
   return (
     <div className="flex h-screen flex-col">
+      <AutoTrellis />
+      <AutoWalls />
       <TopBar onSnapshot={onSnapshot} />
       <div className="flex min-h-0 flex-1">
         <aside className="hidden w-[300px] shrink-0 border-r border-[var(--border)] bg-[var(--panel)] md:block">
@@ -107,8 +123,9 @@ export default function PlannerPage() {
         </aside>
         <main className="relative min-w-0 flex-1">
           <PlannerCanvas captureRef={captureRef} />
-          <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-black/50 px-3 py-1.5 text-[11px] text-[var(--muted)] backdrop-blur">
-            Drag an item to move it · drag empty space to orbit · scroll to zoom
+          <OneClickDesign />
+          <div className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-[var(--border)] bg-white/90 px-3 py-1.5 text-[11px] text-[var(--muted)]">
+            Drag to move · drag empty space to orbit · scroll to zoom
           </div>
         </main>
         <aside className="hidden w-[330px] shrink-0 border-l border-[var(--border)] bg-[var(--panel)] lg:block">

@@ -1,5 +1,5 @@
 export function money(value: number | null | undefined, currency = "USD") {
-  if (value == null || Number.isNaN(value)) return "—";
+  if (value == null || Number.isNaN(value)) return "-";
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",

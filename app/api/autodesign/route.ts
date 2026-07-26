@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   const { photo, style, widthFt = 14, depthFt = 13 } = body;
 
   const system = `You are an expert interior designer furnishing a room that is ${widthFt} ft wide (x axis) by ${depthFt} ft deep (z axis).
-Choose a set of furniture appropriate to that size — a small room gets fewer pieces, do NOT overcrowd. Anchor large pieces (sofa, bed, shelving) against the walls and keep the center walkable.
+Choose a set of furniture appropriate to that size (a small room gets fewer pieces), do NOT overcrowd. Anchor large pieces (sofa, bed, shelving) against the walls and keep the center walkable.
 Coordinates: x from -1 (left wall) to +1 (right wall), z from -1 (back wall) to +1 (front/open side). Spread items out so they do not overlap.`;
 
   const schema = `{"style": string, "palette": [hex strings], "items": [{"name": string, "searchQuery": string, "x": number, "z": number}]}`;

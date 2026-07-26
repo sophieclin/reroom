@@ -24,7 +24,7 @@ export const AuthCtx = createContext<AuthValue>({
 
 export const useAuth = () => useContext(AuthCtx);
 
-const HEX_ENABLED = process.env.NEXT_PUBLIC_HEXCLAVE_ENABLED === "1";
+const HEX_ENABLED = !!process.env.NEXT_PUBLIC_HEXCLAVE_PROJECT_ID;
 
 // Only pull in the Hexclave SDK when explicitly enabled — keeps the demo
 // runnable with zero config, and activates real auth once keys are set.
@@ -43,7 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         enabled: false,
         signIn: () =>
           alert(
-            "Add HEXCLAVE_PROJECT_ID + NEXT_PUBLIC_HEXCLAVE_ENABLED=1 to enable real accounts."
+            "Add NEXT_PUBLIC_HEXCLAVE_PROJECT_ID + NEXT_PUBLIC_HEXCLAVE_PUBLISHABLE_CLIENT_KEY to enable real accounts."
           ),
         signOut: () => {},
       }}

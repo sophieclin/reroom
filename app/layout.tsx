@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Roomcart — Design your room in 3D, buy the whole thing",
+  title: "Plop · Design your room in 3D",
   description:
     "Upload your empty room, design it in 3D with real products, and buy every piece. Powered by Channel3.",
 };

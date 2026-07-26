@@ -6,8 +6,16 @@ import {
   ContactShadows,
   Grid,
   useTexture,
+  useGLTF,
 } from "@react-three/drei";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import * as THREE from "three";
 import { useRoom, type PlacedItem } from "@/lib/store";
 
@@ -32,7 +40,11 @@ function PhotoWall({
   position: [number, number, number];
   rotationY?: number;
 }) {
-  const tex = useTexture(photo);
+  const src =
+    photo.startsWith("data:") || photo.startsWith("/")
+      ? photo
+      : `/api/img?url=${encodeURIComponent(photo)}`;
+  const tex = useTexture(src);
   return (
     <mesh position={position} rotation-y={rotationY}>
       <planeGeometry args={[width, height]} />
@@ -62,9 +74,66 @@ function ColorWall({
   );
 }
 
+function Wall({
+  photo,
+  color,
+  width,
+  height,
+  position,
+  rotationY = 0,
+}: {
+  photo: string | null;
+  color: string;
+  width: number;
+  height: number;
+  position: [number, number, number];
+  rotationY?: number;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <ColorWall
+          color={color}
+          width={width}
+          height={height}
+          position={position}
+          rotationY={rotationY}
+        />
+      }
+    >
+      {photo ? (
+        <PhotoWall
+          photo={photo}
+          width={width}
+          height={height}
+          position={position}
+          rotationY={rotationY}
+        />
+      ) : (
+        <ColorWall
+          color={color}
+          width={width}
+          height={height}
+          position={position}
+          rotationY={rotationY}
+        />
+      )}
+    </Suspense>
+  );
+}
+
 function Room() {
   const room = useRoom((s) => s.room);
-  const { width, depth, height, floorColor, wallColor, photo } = room;
+  const {
+    width,
+    depth,
+    height,
+    floorColor,
+    wallColor,
+    photo,
+    photoLeft,
+    photoRight,
+  } = room;
 
   return (
     <group>
@@ -88,41 +157,33 @@ function Room() {
         infiniteGrid={false}
       />
 
-      {/* back wall — shows the uploaded empty-room photo when present */}
-      <Suspense
-        fallback={
-          <ColorWall
-            color={wallColor}
-            width={width}
-            height={height}
-            position={[0, height / 2, -depth / 2]}
-          />
-        }
-      >
-        {photo ? (
-          <PhotoWall
-            photo={photo}
-            width={width}
-            height={height}
-            position={[0, height / 2, -depth / 2]}
-          />
-        ) : (
-          <ColorWall
-            color={wallColor}
-            width={width}
-            height={height}
-            position={[0, height / 2, -depth / 2]}
-          />
-        )}
-      </Suspense>
+      {/* back wall — center slice of the uploaded photo */}
+      <Wall
+        photo={photo}
+        color={wallColor}
+        width={width}
+        height={height}
+        position={[0, height / 2, -depth / 2]}
+      />
 
-      {/* left wall */}
-      <ColorWall
+      {/* left wall — left slice */}
+      <Wall
+        photo={photoLeft}
         color={wallColor}
         width={depth}
         height={height}
         position={[-width / 2, height / 2, 0]}
         rotationY={Math.PI / 2}
+      />
+
+      {/* right wall — right slice */}
+      <Wall
+        photo={photoRight}
+        color={wallColor}
+        width={depth}
+        height={height}
+        position={[width / 2, height / 2, 0]}
+        rotationY={-Math.PI / 2}
       />
     </group>
   );
@@ -130,18 +191,62 @@ function Room() {
 
 /* ------------------------------------------------------------- Product piece */
 
+function useItemDrag(uid: string) {
+  const select = useRoom((s) => s.select);
+  const moveItem = useRoom((s) => s.moveItem);
+  const setDragging = useRoom((s) => s.setDragging);
+  const room = useRoom((s) => s.room);
+  const dragging = useRef(false);
+
+  const onPointerDown = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    select(uid);
+    (e.target as Element)?.setPointerCapture?.(e.pointerId);
+    dragging.current = true;
+    setDragging(true);
+  };
+  const onPointerMove = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragging.current) return;
+    e.stopPropagation();
+    const p = new THREE.Vector3();
+    if (e.ray.intersectPlane(FLOOR_PLANE, p)) {
+      moveItem(uid, [
+        clamp(p.x, -room.width / 2 + 0.3, room.width / 2 - 0.3),
+        0,
+        clamp(p.z, -room.depth / 2 + 0.3, room.depth / 2 - 0.3),
+      ]);
+    }
+  };
+  const onPointerUp = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragging.current) return;
+    e.stopPropagation();
+    (e.target as Element)?.releasePointerCapture?.(e.pointerId);
+    dragging.current = false;
+    setDragging(false);
+  };
+  return { onPointerDown, onPointerMove, onPointerUp };
+}
+
+function BasePad({ w, selected }: { w: number; selected: boolean }) {
+  return (
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, 0]}>
+      <circleGeometry args={[Math.max(w, 0.4) * 0.45, 32]} />
+      <meshBasicMaterial
+        color={selected ? "#1a73e8" : "#000000"}
+        transparent
+        opacity={selected ? 0.28 : 0.14}
+      />
+    </mesh>
+  );
+}
+
 function ProductMesh({ item }: { item: PlacedItem }) {
   const src = item.product.image
     ? `/api/img?url=${encodeURIComponent(item.product.image)}`
     : "";
   const tex = useTexture(src);
-  const selectedUid = useRoom((s) => s.selectedUid);
-  const select = useRoom((s) => s.select);
-  const moveItem = useRoom((s) => s.moveItem);
-  const setDragging = useRoom((s) => s.setDragging);
-  const room = useRoom((s) => s.room);
-  const selected = selectedUid === item.uid;
-  const dragging = useRef(false);
+  const selected = useRoom((s) => s.selectedUid === item.uid);
+  const drag = useItemDrag(item.uid);
 
   const aspect = useMemo(() => {
     const img = tex.image as HTMLImageElement | undefined;
@@ -152,57 +257,19 @@ function ProductMesh({ item }: { item: PlacedItem }) {
   const h = item.scale;
   const w = h * aspect;
 
-  const onDown = (e: ThreeEvent<PointerEvent>) => {
-    e.stopPropagation();
-    select(item.uid);
-    (e.target as Element)?.setPointerCapture?.(e.pointerId);
-    dragging.current = true;
-    setDragging(true);
-  };
-
-  const onMove = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragging.current) return;
-    e.stopPropagation();
-    const p = new THREE.Vector3();
-    if (e.ray.intersectPlane(FLOOR_PLANE, p)) {
-      moveItem(item.uid, [
-        clamp(p.x, -room.width / 2 + 0.3, room.width / 2 - 0.3),
-        0,
-        clamp(p.z, -room.depth / 2 + 0.3, room.depth / 2 - 0.3),
-      ]);
-    }
-  };
-
-  const onUp = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragging.current) return;
-    e.stopPropagation();
-    (e.target as Element)?.releasePointerCapture?.(e.pointerId);
-    dragging.current = false;
-    setDragging(false);
-  };
-
   return (
     <group
       position={[item.position[0], 0, item.position[2]]}
-      rotation-y={item.rotationY}
+      rotation={[item.rotationX ?? 0, item.rotationY, item.rotationZ ?? 0]}
     >
-      {/* frame / selection halo */}
       <mesh position={[0, h / 2, -0.02]}>
         <planeGeometry args={[w + 0.08, h + 0.08]} />
         <meshBasicMaterial
-          color={selected ? "#8b5cf6" : "#ffffff"}
+          color={selected ? "#1a73e8" : "#ffffff"}
           side={THREE.DoubleSide}
         />
       </mesh>
-
-      {/* product image standee */}
-      <mesh
-        position={[0, h / 2, 0]}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        castShadow
-      >
+      <mesh position={[0, h / 2, 0]} castShadow {...drag}>
         <planeGeometry args={[w, h]} />
         <meshStandardMaterial
           map={tex}
@@ -211,21 +278,87 @@ function ProductMesh({ item }: { item: PlacedItem }) {
           roughness={0.9}
         />
       </mesh>
-
-      {/* base pad */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, 0]}>
-        <circleGeometry args={[Math.max(w, 0.4) * 0.45, 32]} />
-        <meshBasicMaterial
-          color={selected ? "#8b5cf6" : "#000000"}
-          transparent
-          opacity={selected ? 0.28 : 0.14}
-        />
-      </mesh>
+      <BasePad w={w} selected={selected} />
     </group>
   );
 }
 
+function GlbModel({ item }: { item: PlacedItem }) {
+  const url = item.glbUrl as string;
+  // Local demo meshes (/demo/models/*.glb) load directly; remote fal.media
+  // meshes go through the same-origin proxy to dodge CORS on <canvas>.
+  const src = url.startsWith("/")
+    ? url
+    : `/api/img?url=${encodeURIComponent(url)}`;
+  const { scene } = useGLTF(src);
+  const selected = useRoom((s) => s.selectedUid === item.uid);
+  const drag = useItemDrag(item.uid);
+
+  const { object, scaleFactor, hit } = useMemo(() => {
+    const object = scene.clone(true);
+    const box = new THREE.Box3().setFromObject(object);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    object.position.set(-center.x, -box.min.y, -center.z);
+    const scaleFactor = item.scale / (size.y || 1);
+    const hit: [number, number, number] = [
+      Math.max(size.x * scaleFactor, 0.2),
+      Math.max(size.y * scaleFactor, 0.2),
+      Math.max(size.z * scaleFactor, 0.2),
+    ];
+    return { object, scaleFactor, hit };
+  }, [scene, item.scale]);
+
+  return (
+    <group
+      position={[item.position[0], 0, item.position[2]]}
+      rotation={[item.rotationX ?? 0, item.rotationY, item.rotationZ ?? 0]}
+    >
+      <group scale={scaleFactor}>
+        <primitive object={object} />
+      </group>
+      {/* invisible drag hitbox */}
+      <mesh position={[0, hit[1] / 2, 0]} {...drag}>
+        <boxGeometry args={hit} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {selected && (
+        <lineSegments position={[0, hit[1] / 2, 0]}>
+          <edgesGeometry
+            args={[new THREE.BoxGeometry(hit[0], hit[1], hit[2])]}
+          />
+          <lineBasicMaterial color="#1a73e8" />
+        </lineSegments>
+      )}
+      <BasePad w={hit[0]} selected={selected} />
+    </group>
+  );
+}
+
+class ModelErrorBoundary extends Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { failed: boolean }
+> {
+  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 function ProductItem({ item }: { item: PlacedItem }) {
+  const viewMode = useRoom((s) => s.viewMode);
+  // 2D shows the flat Channel3 product photo; 3D shows the real GLB mesh.
+  // The GLB stays attached to the item in both modes — switching is purely a
+  // render choice, so it never clears glbUrl and never triggers regeneration.
+  const show3D = viewMode === "3d" && !!item.glbUrl;
   return (
     <Suspense
       fallback={
@@ -235,7 +368,13 @@ function ProductItem({ item }: { item: PlacedItem }) {
         </mesh>
       }
     >
-      <ProductMesh item={item} />
+      {show3D ? (
+        <ModelErrorBoundary fallback={<ProductMesh item={item} />}>
+          <GlbModel item={item} />
+        </ModelErrorBoundary>
+      ) : (
+        <ProductMesh item={item} />
+      )}
     </Suspense>
   );
 }
@@ -286,9 +425,9 @@ export default function PlannerCanvas({
       camera={{ position: [camDist, camDist * 0.75, camDist], fov: 42 }}
       onPointerMissed={() => select(null)}
     >
-      <color attach="background" args={["#0e0e12"]} />
-      <hemisphereLight intensity={0.55} groundColor="#3a3a3a" />
-      <ambientLight intensity={0.35} />
+      <color attach="background" args={["#f1f3f4"]} />
+      <hemisphereLight intensity={0.9} groundColor="#c8c8c8" />
+      <ambientLight intensity={0.6} />
       <directionalLight
         position={[6, 10, 6]}
         intensity={1.15}

@@ -1,4 +1,4 @@
-# Roomcart — design your room in 3D, buy the whole thing
+# Plop: design your room in 3D, buy the whole thing
 
 A shoppable 3D room planner. Upload a photo of your empty room, furnish it in a
 rotatable 3D space with **real, in-stock products**, and check out the entire

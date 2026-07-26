@@ -53,9 +53,6 @@ export default function SearchPanel() {
   return (
     <div className="flex h-full flex-col">
       <div className="border-b border-[var(--border)] p-4">
-        <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
-          Add items · powered by Channel3
-        </div>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -66,12 +63,12 @@ export default function SearchPanel() {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search any real product…"
-            className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+            placeholder="Search products"
+            className="min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--panel-2)] px-4 py-2 text-sm outline-none focus:border-[var(--accent)] focus:bg-white"
           />
           <button
             type="submit"
-            className="btn-accent rounded-lg px-3 py-2 text-sm font-medium"
+            className="btn-accent rounded-full px-4 py-2 text-sm font-medium"
           >
             Search
           </button>
